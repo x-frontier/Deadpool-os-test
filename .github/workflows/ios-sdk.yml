@@ -1,0 +1,35 @@
+name: iOS SDK compile
+on:
+  workflow_dispatch:
+jobs:
+  sdk:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: deadpool-ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        working-directory: .
+        run: unzip -q "deadpool-ios (1).zip"
+      - name: Tools
+        run: |
+          xcodebuild -version
+          which ninja || brew install ninja
+      - name: Fetch SDK and apply patch
+        run: bash tools/setup.sh
+      - name: Configure
+        run: |
+          set -o pipefail
+          cmake -S ci -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/ios.toolchain.cmake" 2>&1 | tee configure.log
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build/ci --target sdk -- -k 0 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs
+          path: deadpool-ios/*.log
